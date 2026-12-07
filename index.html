@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZEC Lead-Lag Dashboard</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@300;400;500;600;700&display=swap">
+<style>
+/* Look taken from z.cash: yellow, plum-black text, navy hero, DM Serif Display over Inter. One committed theme. */
+:root {
+  --zcash-yellow: #F3B724; --zcash-ink: #271219; --zcash-navy: #141529;
+  --color-bg: #ffffff; --color-panel: #ffffff; --color-fg: #271219; --color-fg-muted: #6f6a6c; --color-border-line: #e6e4e5;
+  --cds-text-secondary: #6f6a6c; --cds-chart-grid: #f0eeef; --cds-chart-axis: #b4afb1; --cds-chart-reference: #a39da0; --cds-chart-muted: #797576;
+  --c0: #d39a09; --c1: #3d4db3; --c2: #12855c; --c3: #cc3366;
+  --font-anthropic-sans: Inter, system-ui, sans-serif; --font-anthropic-serif: "DM Serif Display", Georgia, serif;
+  --cds-font-size-caption: 12px; --cds-font-size-body: 14px; --cds-font-size-heading: 20px; --cds-font-size-title: 38px; --cds-font-weight-medium: 500;
+  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 16px; --cds-gap-xl: 24px;
+  --cds-pad-lg: 20px; --cds-radius: 4px;
+  color-scheme: light;
+}
+body { margin: 0; background: var(--color-bg); color: var(--color-fg); font: var(--cds-font-size-body)/1.55 var(--font-anthropic-sans); }
+#dash-root { padding-bottom: 48px; }
+</style>
+<style>
+/* Brand layer on top of the dashboard's own styles */
+.zz-brand-wrap .zz { gap: 24px; }
+.zz-brand-wrap .zz > * { width: min(1100px, calc(100% - 32px)); margin-inline: auto; box-sizing: border-box; }
+.zz-brand-wrap .zz > .zz-band { width: 100%; background: var(--zcash-navy); padding: 36px max(16px, calc((100% - 1100px) / 2)) 32px; display: flex; flex-direction: column; gap: 28px;
+  --color-fg: #ffffff; --color-fg-muted: #b8b8cc; --color-panel: #1d1f3a; --color-border-line: #33355a; color: var(--color-fg); }
+.zz-brand-wrap .zz-hero { border-bottom: 0; padding-bottom: 0; gap: 20px; }
+.zz-brand-wrap .zz-coin { width: 64px; height: 64px; background: var(--zcash-yellow); color: #fff; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 40px; }
+.zz-brand-wrap .zz-eyebrow { color: var(--zcash-yellow); text-transform: uppercase; letter-spacing: 2.8px; font-size: 12px; font-weight: 500; }
+.zz-brand-wrap .zz h1, .zz-brand-wrap .zz h2, .zz-brand-wrap .zz-big { font-weight: 400; letter-spacing: 0; }
+.zz-brand-wrap .zz h1 { font-family: var(--font-anthropic-serif); line-height: 1.1; }
+.zz-brand-wrap .zz h2 { font-family: var(--font-anthropic-serif); line-height: 1.25; }
+.zz-brand-wrap .zz-big { font-size: 34px; }
+.zz-brand-wrap .zz-label { letter-spacing: 2px; font-size: 11px; }
+.zz-brand-wrap .zz-band .zz-d1 { background: #8e9cff; }
+.zz-brand-wrap .zz-band .zz-d0 { background: var(--zcash-yellow); }
+.zz-brand-wrap .zz-band .zz-meter > div { background: var(--zcash-yellow); }
+.zz-brand-wrap .zz-range { align-self: auto; width: fit-content; margin-inline: max(16px, calc((100% - 1100px) / 2)) auto; border-color: var(--zcash-ink); border-radius: 2px; padding: 0; gap: 0; }
+.zz-brand-wrap .zz-range button { border-radius: 0; padding: 8px 20px; text-transform: uppercase; letter-spacing: 2px; font-size: 11px; }
+.zz-brand-wrap .zz-range button[aria-pressed="true"] { background: var(--zcash-yellow); color: var(--zcash-ink); }
+.zz-brand-wrap summary { cursor: pointer; }
+@media (max-width: 520px) {
+  .zz-brand-wrap .zz-kpis { grid-template-columns: 1fr 1fr; }
+  .zz-brand-wrap .zz-card { padding: 14px; }
+  .zz-brand-wrap .zz-big { font-size: 27px; }
+  .zz-brand-wrap .zz-label { letter-spacing: 1px; font-size: 10px; }
+  .zz-brand-wrap .zz-coin { display: none; }
+}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+</head>
+<body>
+<div id="dash-root" class="zz-brand-wrap">
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+.zz { display: flex; flex-direction: column; gap: var(--cds-gap-xl); font-variant-numeric: tabular-nums; }
+.zz h1 { font-family: var(--font-anthropic-serif); font-weight: 700; font-size: var(--cds-font-size-title); letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+.zz h2 { font-size: var(--cds-font-size-heading); font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px; }
+.zz p { margin: 0; }
+.zz-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.zz-hero { display: flex; gap: 16px; align-items: flex-start; padding-bottom: var(--cds-pad-lg); border-bottom: 2px solid var(--zz-c0); }
+.zz-hero > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.zz-coin { flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--zz-c0); color: var(--color-bg); display: grid; place-items: center; font-size: 30px; font-weight: 800; line-height: 1; }
+.zz-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.zz-d0 { background: var(--zz-c0); } .zz-d1 { background: var(--zz-c1); } .zz-d2 { background: var(--zz-c2); } .zz-d3 { background: var(--zz-c3); }
+.zz-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--cds-gap-md); }
+.zz-card, .zz-panel { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+.zz-label { display: flex; align-items: center; gap: 8px; text-transform: uppercase; letter-spacing: 0.08em; }
+.zz-big { font-family: var(--font-anthropic-serif); font-weight: 700; font-size: 30px; line-height: 1.15; }
+.zz-meter { height: 6px; border-radius: 3px; background: var(--color-border-line); overflow: hidden; }
+.zz-meter > div { height: 100%; background: var(--zz-c2); }
+.zz-range { display: inline-flex; align-self: flex-start; max-width: 100%; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--color-border-line); border-radius: 999px; background: var(--color-panel); }
+.zz-range button { background: transparent; color: var(--color-fg); border: 0; border-radius: 999px; padding: 6px 16px; cursor: pointer; font: inherit; font-weight: 600; }
+.zz-range button[aria-pressed="true"] { background: var(--zz-c0); color: var(--color-bg); }
+.zz-range button:focus-visible { outline: 2px solid var(--zz-c0); outline-offset: 2px; }
+.zz-foot { border-top: 1px solid var(--color-border-line); padding-top: var(--cds-pad-lg); }
+.zz-chart { min-height: 170px; min-width: 0; }
+.zz-chart svg { display: block; touch-action: pan-y; }
+.zz-chart text { font-size: var(--cds-font-size-caption); fill: var(--cds-text-secondary); }
+.zz-chart text.zz-read { fill: var(--color-fg); }
+.zz-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--cds-gap-md); }
+.zz details p { margin-top: var(--cds-gap-sm); max-width: 70ch; }
+.zz-by { align-self: flex-end; color: var(--zz-c0); border: 1px solid var(--zz-c0); border-radius: 999px; padding: 4px 14px; font-weight: 600; text-decoration: none; }
+.zz-by:hover { text-decoration: underline; }
+.zz-by:focus-visible { outline: 2px solid var(--zz-c0); outline-offset: 2px; }
+.zz-week { min-width: 0; --c-up: #12855c; --c-down: #cc3366; font-size: var(--cds-font-size-caption); }
+.zz-week svg { display: block; touch-action: pan-y; }
+.zz-week text { font-size: 10px; fill: var(--cds-text-secondary); }
+.zz-week text.zz-read { font-size: var(--cds-font-size-caption); fill: var(--color-fg); }
+.zz-scroll { overflow-x: auto; }
+.zz-table { width: 100%; border-collapse: collapse; text-align: left; }
+.zz-table th, .zz-table td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--color-border-line); text-align: left; vertical-align: top; }
+.zz-table th { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); }
+</style>
+
+<div class="zz">
+  <div class="zz-band">
+  <a class="zz-by" href="https://x.com/ryski" target="_blank" rel="noopener">@ryski built this</a>
+  <header id="top" class="zz-hero">
+    <span class="zz-coin" aria-hidden="true">Z</span>
+    <div>
+      <span class="zz-eyebrow">ZEC · unofficial dashboard</span>
+      <h1>ZEC lead and lag indicators</h1>
+      <p data-draw="takeaway">—</p>
+      <p class="zz-muted">Updated once a day. Prices are daily closes (UTC) through <span data-draw="asof">—</span>.</p>
+    </div>
+  </header>
+
+  <div class="zz-kpis" id="kpis">
+    <div class="zz-card" id="k-price">
+      <span class="zz-muted zz-label"><span class="zz-dot zz-d0"></span>ZEC price</span>
+      <span class="zz-big" data-draw="kprice" data-source="stats" data-field="zec_usd" data-row="0">—</span>
+      <span class="zz-muted"><span data-draw="kprice7" data-source="stats" data-field="zec_7d" data-row="0">—</span> in 7 days</span>
+    </div>
+    <div class="zz-card" id="k-ratio">
+      <span class="zz-muted zz-label"><span class="zz-dot zz-d1"></span>ZECBTC</span>
+      <span class="zz-big" data-draw="kratio" data-source="stats" data-field="zecbtc_pct" data-row="0">—</span>
+      <span class="zz-muted">of BTC price · <span data-draw="kratio7" data-source="stats" data-field="btc_7d" data-row="0">—</span> in 7 days</span>
+    </div>
+    <div class="zz-card" id="k-shield">
+      <span class="zz-muted zz-label"><span class="zz-dot zz-d2"></span>Shielded supply</span>
+      <span class="zz-big" data-draw="kshield" data-source="stats" data-field="shield_pct" data-row="0">—</span>
+      <div class="zz-meter" data-draw="meter" data-source="stats"></div>
+      <span class="zz-muted"><span data-draw="kshield7" data-source="stats" data-field="shield_7d" data-row="0">—</span> in 7 days</span>
+    </div>
+    <div class="zz-card" id="k-follow">
+      <span class="zz-muted zz-label"><span class="zz-dot zz-d3"></span>Tachyon followers</span>
+      <span class="zz-big" data-draw="kfollow" data-source="stats" data-field="followers" data-row="0">—</span>
+      <span class="zz-muted" data-draw="kfollow7" data-source="stats">—</span>
+    </div>
+  </div>
+
+  </div>
+
+  <div class="zz-range" id="range" role="group" aria-label="Time range">
+    <button type="button" data-days="91" aria-pressed="false">3M</button>
+    <button type="button" data-days="182" aria-pressed="false">6M</button>
+    <button type="button" data-days="365" aria-pressed="true">12M</button>
+    <button type="button" data-days="790" aria-pressed="false">All (26M)</button>
+  </div>
+
+  <section id="s-price" class="zz-panel">
+    <h2><span class="zz-dot zz-d0"></span>ZEC price, USD</h2>
+    <p class="zz-muted">Point or tap to read the same day on all four charts.</p>
+    <div class="zz-chart" data-draw="price" data-source="market"></div>
+    <p class="zz-muted">% change every 7 days</p>
+    <div class="zz-week" data-draw="wprice" data-source="market"></div>
+  </section>
+  <section id="s-ratio" class="zz-panel">
+    <h2><span class="zz-dot zz-d1"></span>1. ZECBTC: ZEC price as % of BTC price</h2>
+    <div class="zz-chart" data-draw="ratio" data-source="market"></div>
+    <p class="zz-muted">% change in the ratio every 7 days</p>
+    <div class="zz-week" data-draw="wratio" data-source="market"></div>
+  </section>
+  <section id="s-shield" class="zz-panel">
+    <h2><span class="zz-dot zz-d2"></span>2. Shielded supply, % of circulating supply</h2>
+    <div class="zz-chart" data-draw="shield" data-source="market"></div>
+    <p class="zz-muted">Change every 7 days, percentage points</p>
+    <div class="zz-week" data-draw="wshield" data-source="market"></div>
+  </section>
+  <section id="s-follow" class="zz-panel">
+    <h2><span class="zz-dot zz-d3"></span>3. @TachyonZcash followers</h2>
+    <p class="zz-muted">Dashed stretches have no readings. One archived count exists from August; daily logging began 7 Dec 2026.</p>
+    <div class="zz-chart" data-draw="follow" data-source="followers market"></div>
+    <p class="zz-muted">New followers every 7 days</p>
+    <div class="zz-week" data-draw="wfollow" data-source="followers market"></div>
+  </section>
+
+  <section id="s-leadlag">
+    <h2>Which moves first, last 12 months</h2>
+    <p class="zz-muted">Right of zero: the indicator moves before ZEC (it leads). Left of zero: ZEC moves first (it lags). Bars inside the shaded band could easily be chance. The thin line repeats the test on all 26 months.</p>
+    <div class="zz-two">
+      <div class="zz-card" id="ll-ratio">
+        <h2>ZECBTC</h2>
+        <p data-draw="vratio" data-source="verdicts" data-field="verdict" data-where="indicator=ZECBTC">—</p>
+        <div class="zz-chart" data-draw="llratio" data-source="leadlag"></div>
+        <p class="zz-muted">ZECBTC is ZEC's price divided by BTC's, so a high bar at zero is built in. Only bars away from zero can show a lead.</p>
+      </div>
+      <div class="zz-card" id="ll-shield">
+        <h2>Shielded share</h2>
+        <p data-draw="vshield" data-source="verdicts" data-field="verdict" data-where="indicator=Shielded">—</p>
+        <div class="zz-chart" data-draw="llshield" data-source="leadlag"></div>
+        <p class="zz-muted">Compares 7-day changes in the share with 7-day ZEC returns.</p>
+      </div>
+      <div class="zz-card" id="ll-follow">
+        <h2>Tachyon followers</h2>
+        <p>Not testable yet. Daily readings logged so far: <span data-draw="readings" data-source="stats" data-field="follow_days" data-row="0">—</span>. A first rough test needs about 90.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-roll" class="zz-panel">
+    <h2>Has the link changed? 90-day rolling correlation with ZEC</h2>
+    <p class="zz-muted">Same-day link between 7-day changes. 1 means they move together, 0 means unrelated.</p>
+    <div class="zz-chart" data-draw="roll" data-source="rolling"></div>
+  </section>
+
+  <section id="s-fresh" class="zz-panel">
+    <h2>How often this updates</h2>
+    <div class="zz-scroll">
+      <table class="zz-table">
+        <thead><tr><th>Data</th><th>How often</th><th>Latest</th></tr></thead>
+        <tbody>
+          <tr><td>ZEC and ZECBTC prices (Binance)</td><td>Daily close at 00:00 UTC</td><td data-draw="fprice" data-source="market">—</td></tr>
+          <tr><td>Shielded share (ZecHub, Coin Metrics)</td><td>About daily, with occasional gaps</td><td data-draw="fshield" data-source="market">—</td></tr>
+          <tr><td>@TachyonZcash followers (X)</td><td>One reading a day from 7 Dec 2026</td><td data-draw="ffollow" data-source="followers">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="zz-muted">Data is collected once a day. The latest dates above show how current this copy is. A missed day leaves a gap in the follower log.</p>
+  </section>
+
+  <details id="method">
+    <summary>How this is worked out and what it can't tell you</summary>
+    <p>Prices: Binance ZECUSDT and ZECBTC daily closes, used because TradingView offers no data export. Shielded ZEC: ZecHub, all pools. Circulating supply: Coin Metrics, which runs about 0.5% below the figure on ZecHub's dashboard, so the share here reads about 0.15 points higher.</p>
+    <p>Lead and lag: correlation between the indicator's 7-day change and ZEC's 7-day return, shifted by -30 to +30 days. The band is a rough 95% noise range that allows for the overlapping weeks. Testing 61 shifts means a bar can poke past the band by luck. Correlation is not cause.</p>
+  </details>
+  <p class="zz-muted zz-foot">Unofficial personal dashboard, not affiliated with any Zcash organisation. Not investment advice.</p>
+</div>
+
+
+</div>
+<script>
+(() => {
+  const RAW = {};
+  window.zzData = RAW;
+  const calcs = {}, cache = {}, draws = {};
+  window.dash = {
+    colors: ['var(--c0)', 'var(--c1)', 'var(--c2)', 'var(--c3)'],
+    calc(id, spec) { calcs[id] = spec; },
+    data(id) {
+      if (RAW[id]) return { status: 'ok', data: RAW[id] };
+      if (!calcs[id]) return { status: 'missing', data: [] };
+      if (!cache[id]) cache[id] = calcs[id].fn(...calcs[id].inputs.map((i) => window.dash.data(i).data));
+      return { status: 'ok', data: cache[id] };
+    },
+    draw(name, fn) {
+      if (fn) draws[name] = fn;
+      document.querySelectorAll(`[data-draw="${name}"]`).forEach((el) => draws[name](el));
+    },
+    all() { Object.keys(draws).forEach((n) => window.dash.draw(n)); }
+  };
+  let t, width = innerWidth;
+  addEventListener('resize', () => { if (innerWidth === width) return; width = innerWidth; clearTimeout(t); t = setTimeout(window.dash.all, 150); });
+  document.fonts?.ready.then(() => window.dash.all());
+})();
+</script>
+<script>
+(() => {
+  const start = () => {
+
+const W = 7;
+const num = (v) => (v === null || v === undefined || v === '' ? null : +v);
+
+dash.calc('stats', {
+  inputs: ['market', 'followers'],
+  title: 'Latest readings',
+  description: 'Latest value of each series and its recent change.',
+  fn: (market, followers) => {
+    const m = [...market].sort((a, b) => a.date.localeCompare(b.date));
+    const last = m[m.length - 1], ago = m[m.length - 8];
+    const sh = m.filter((r) => r.shielded_pct !== null && r.shielded_pct !== '');
+    const sNow = sh[sh.length - 1];
+    const sAgo = [...sh].reverse().find((r) => r.date <= ago.date);
+    const f = [...followers].sort((a, b) => a.date.localeCompare(b.date));
+    const fNow = f[f.length - 1];
+    const days = (a, b) => (Date.parse(b.date) - Date.parse(a.date)) / 864e5;
+    const fWeek = [...f].reverse().find((r) => days(r, fNow) >= 7 && days(r, fNow) <= 9);
+    return [{
+      zec_usd: +last.zec_usd,
+      zec_7d: (last.zec_usd / ago.zec_usd - 1) * 100,
+      zecbtc_pct: last.zec_btc * 100,
+      btc_7d: (last.zec_btc / ago.zec_btc - 1) * 100,
+      shield_pct: +sNow.shielded_pct,
+      shield_7d: sNow.shielded_pct - sAgo.shielded_pct,
+      followers: +fNow.followers,
+      follow_7d: fWeek ? fNow.followers - fWeek.followers : null,
+      follow_avg_week: (fNow.followers - f[0].followers) / (days(f[0], fNow) / 7),
+      follow_since: f[0].date,
+      follow_days: f.filter((r) => r.source === 'x.com').length
+    }];
+  }
+});
+
+dash.calc('leadlag', {
+  inputs: ['market'],
+  title: 'Lead and lag correlations',
+  description: '7-day change of each indicator against 7-day ZEC return, shifted -30 to +30 days.',
+  fn: (market) => {
+    const m = [...market].sort((a, b) => a.date.localeCompare(b.date));
+    const n = m.length, W = 7;
+    let held = null;
+    const sh = m.map((r) => { if (r.shielded_pct !== null && r.shielded_pct !== '') held = +r.shielded_pct; return held; });
+    const ret = m.map((r, i) => (i < W ? null : Math.log(r.zec_usd / m[i - W].zec_usd)));
+    const series = {
+      ZECBTC: m.map((r, i) => (i < W ? null : Math.log(r.zec_btc / m[i - W].zec_btc))),
+      Shielded: sh.map((v, i) => (i < W || v === null || sh[i - W] === null ? null : v - sh[i - W]))
+    };
+    const out = [];
+    for (const [indicator, x] of Object.entries(series)) {
+      for (const months of [12, 26]) {
+        const from = months === 12 ? n - 365 : 0;
+        for (let lag = -30; lag <= 30; lag++) {
+          const a = [], b = [];
+          for (let t = from; t < n; t++) {
+            const u = t + lag;
+            if (u < from || u >= n || x[t] === null || ret[u] === null) continue;
+            a.push(x[t]); b.push(ret[u]);
+          }
+          const ma = a.reduce((s, v) => s + v, 0) / a.length, mb = b.reduce((s, v) => s + v, 0) / b.length;
+          let ab = 0, aa = 0, bb = 0;
+          a.forEach((v, i) => { ab += (v - ma) * (b[i] - mb); aa += (v - ma) ** 2; bb += (b[i] - mb) ** 2; });
+          out.push({ indicator, months, lag, r: ab / Math.sqrt(aa * bb), band: 2 / Math.sqrt(a.length / W) });
+        }
+      }
+    }
+    return out;
+  }
+});
+
+dash.calc('verdicts', {
+  inputs: ['leadlag'],
+  title: 'Lead or lag reading',
+  description: 'Strongest shift in the last 12 months, judged against the noise band.',
+  fn: (leadlag) => ['ZECBTC', 'Shielded'].map((indicator) => {
+    const rows = leadlag.filter((r) => r.indicator === indicator && r.months === 12);
+    const best = rows.reduce((p, c) => (c.r > p.r ? c : p));
+    const when = best.lag === 0 ? 'on the same day' : best.lag > 0 ? `with the indicator ${best.lag} days ahead` : `with ZEC ${-best.lag} days ahead`;
+    let kind, verdict;
+    if (best.r < best.band) { kind = 'none'; verdict = `No reliable lead or lag. The strongest link (${best.r.toFixed(2)}, ${when}) is inside the noise band.`; }
+    else if (Math.abs(best.lag) <= 3) { kind = 'together'; verdict = `Moves with ZEC, not ahead of it (${best.r.toFixed(2)}, ${when}).`; }
+    else if (best.lag > 0) { kind = 'leads'; verdict = `Leads ZEC by about ${best.lag} days (${best.r.toFixed(2)}).`; }
+    else { kind = 'lags'; verdict = `Follows ZEC by about ${-best.lag} days (${best.r.toFixed(2)}).`; }
+    const long = leadlag.filter((r) => r.indicator === indicator && r.months === 26).reduce((p, c) => (c.r > p.r ? c : p));
+    if (kind === 'none' && long.r >= long.band && Math.abs(long.lag) > 3) {
+      verdict += ` Over 26 months there is a weak sign that ${long.lag < 0 ? 'ZEC moves first' : 'the indicator moves first'}, by about ${Math.abs(long.lag)} days (${long.r.toFixed(2)}).`;
+    }
+    return { indicator, best_lag: best.lag, best_r: best.r, band: best.band, kind, verdict };
+  })
+});
+
+dash.calc('rolling', {
+  inputs: ['market'],
+  title: '90-day rolling correlation',
+  description: 'Same-day correlation of 7-day changes over the trailing 90 days.',
+  fn: (market) => {
+    const m = [...market].sort((a, b) => a.date.localeCompare(b.date));
+    const W = 7, SPAN = 90;
+    let held = null;
+    const sh = m.map((r) => { if (r.shielded_pct !== null && r.shielded_pct !== '') held = +r.shielded_pct; return held; });
+    const ret = m.map((r, i) => (i < W ? null : Math.log(r.zec_usd / m[i - W].zec_usd)));
+    const x = m.map((r, i) => (i < W ? null : Math.log(r.zec_btc / m[i - W].zec_btc)));
+    const y = sh.map((v, i) => (i < W || v === null || sh[i - W] === null ? null : v - sh[i - W]));
+    const corr = (s, end) => {
+      const a = s.slice(end - SPAN + 1, end + 1), b = ret.slice(end - SPAN + 1, end + 1);
+      if (a.some((v) => v === null) || b.some((v) => v === null)) return null;
+      const ma = a.reduce((p, v) => p + v, 0) / SPAN, mb = b.reduce((p, v) => p + v, 0) / SPAN;
+      let ab = 0, aa = 0, bb = 0;
+      a.forEach((v, i) => { ab += (v - ma) * (b[i] - mb); aa += (v - ma) ** 2; bb += (b[i] - mb) ** 2; });
+      return ab / Math.sqrt(aa * bb);
+    };
+    return m.map((r, i) => ({ date: r.date, zecbtc: i < SPAN + W ? null : corr(x, i), shielded: i < SPAN + W ? null : corr(y, i) })).filter((r) => r.zecbtc !== null);
+  }
+});
+
+let days = 365;
+const day = d3.utcParse('%Y-%m-%d');
+const fmtDay = d3.utcFormat('%-d %b %Y');
+const hovers = new Map();
+const ok = (...ids) => ids.every((id) => dash.data(id).status === 'ok');
+const fail = (el, ids) => {
+  const bad = ids.some((id) => dash.data(id).status === 'error');
+  el.textContent = bad ? "This chart's data didn't load." : '—';
+};
+const sorted = (id) => [...dash.data(id).data].sort((a, b) => a.date.localeCompare(b.date));
+const domain = () => {
+  const m = sorted('market');
+  let end = day(m[m.length - 1].date);
+  if (ok('followers')) { const f = sorted('followers'); end = new Date(Math.max(end, day(f[f.length - 1].date))); }
+  const start = new Date(Math.max(end - days * 864e5, day(m[0].date)));
+  return [start, end];
+};
+const showAll = (date) => hovers.forEach((fn, el) => { if (el.isConnected) fn(date); else hovers.delete(el); });
+
+document.querySelectorAll('.zz').forEach((root) => dash.colors.slice(0, 4).forEach((c, i) => root.style.setProperty(`--zz-c${i}`, c)));
+
+dash.draw('meter', (el) => {
+  el.replaceChildren();
+  if (!ok('stats')) return;
+  const bar = document.createElement('div');
+  bar.style.width = dash.data('stats').data[0].shield_pct + '%';
+  el.append(bar);
+});
+
+function timeChart(el, { series, height = 170, fmt, log, zero, yDomain, sparse, area }) {
+  const [start, end] = domain();
+  const width = Math.max(el.clientWidth, 260);
+  const m = { l: 52, r: 14, t: 34, b: 22 };
+  const all = series.flatMap((s) => s.points).filter((p) => p.date >= start && p.date <= end && p.v !== null);
+  el.replaceChildren();
+  if (!all.length) { el.textContent = 'No readings in this range.'; return; }
+  const x = d3.scaleUtc([start, end], [m.l, width - m.r]);
+  let ext = yDomain || d3.extent(all, (p) => p.v);
+  if (ext[0] === ext[1]) ext = [ext[0] - 1, ext[1] + 1];
+  const useLog = log && ext[0] > 0 && ext[1] / ext[0] > 4;
+  const y = (useLog ? d3.scaleLog() : d3.scaleLinear()).domain(ext).range([height - m.b, m.t]);
+  if (!useLog && !yDomain) y.nice();
+  const svg = d3.select(el).append('svg').attr('width', width).attr('height', height).attr('role', 'img').attr('aria-label', series.map((s) => s.name).join(' and ') + ' over time');
+  const yTicks = useLog ? [20, 50, 100, 200, 400, 800, 1600, 3200].filter((t) => t >= ext[0] && t <= ext[1]) : y.ticks(4);
+  yTicks.forEach((t) => {
+    svg.append('line').attr('x1', m.l).attr('x2', width - m.r).attr('y1', y(t)).attr('y2', y(t)).style('stroke', zero && t === 0 ? 'var(--cds-chart-axis)' : 'var(--cds-chart-grid)');
+    svg.append('text').attr('x', m.l - 6).attr('y', y(t) + 4).attr('text-anchor', 'end').text(fmt(t));
+  });
+  x.ticks(Math.max(2, Math.floor(width / 110))).forEach((t) => {
+    svg.append('text').attr('x', x(t)).attr('y', height - 5).attr('text-anchor', 'middle').text(d3.utcFormat(t.getUTCMonth() === 0 && t.getUTCDate() === 1 ? '%Y' : t.getUTCDate() === 1 ? '%b' : '%-d %b')(t));
+  });
+  series.forEach((s) => {
+    const pts = s.points.filter((p) => p.date >= start && p.date <= end && p.v !== null);
+    if (sparse) {
+      for (let i = 1; i < pts.length; i++) {
+        const gap = (pts[i].date - pts[i - 1].date) / 864e5;
+        svg.append('line').attr('x1', x(pts[i - 1].date)).attr('y1', y(pts[i - 1].v)).attr('x2', x(pts[i].date)).attr('y2', y(pts[i].v)).style('stroke', s.color).attr('stroke-width', 2).attr('stroke-dasharray', gap > 3 ? '4 5' : null);
+      }
+      if (pts.length < 40) pts.forEach((p) => svg.append('circle').attr('cx', x(p.date)).attr('cy', y(p.v)).attr('r', 3.5).style('fill', s.color));
+    } else {
+      if (area) svg.append('path').datum(pts).attr('d', d3.area().x((p) => x(p.date)).y0(height - m.b).y1((p) => y(p.v))).style('fill', s.color).style('opacity', 0.14);
+      svg.append('path').datum(pts).attr('d', d3.line().x((p) => x(p.date)).y((p) => y(p.v))).style('fill', 'none').style('stroke', s.color).attr('stroke-width', 1.8);
+    }
+  });
+  const rule = svg.append('line').attr('y1', m.t).attr('y2', height - m.b).style('stroke', 'var(--cds-chart-axis)').style('display', 'none');
+  const read = svg.append('text').attr('class', 'zz-read').attr('x', m.l).attr('y', 12);
+  const nearest = (s, date) => {
+    let best = null;
+    s.points.forEach((p) => { if (p.v !== null && p.date >= start && p.date <= end && (!best || Math.abs(p.date - date) < Math.abs(best.date - date))) best = p; });
+    return best && Math.abs(best.date - date) <= 4 * 864e5 ? best : null;
+  };
+  const latest = () => series.map((s) => { const p = s.points.filter((q) => q.v !== null && q.date <= end).pop(); return p ? `${s.name} ${s.read ? s.read(p) : fmt(p.v)}` : ''; }).join('  ·  ');
+  read.text(latest());
+  hovers.set(el, (date) => {
+    if (!date) { rule.style('display', 'none'); read.text(latest()); return; }
+    rule.style('display', null).attr('x1', x(date)).attr('x2', x(date));
+    read.text(`${fmtDay(date)}  ·  ` + series.map((s) => { const p = nearest(s, date); return `${s.name} ${p ? (s.read ? s.read(p) : fmt(p.v)) : 'no reading'}`; }).join('  ·  '));
+  });
+  svg.on('pointermove pointerdown', (ev) => {
+    const px = d3.pointer(ev)[0];
+    if (px < m.l || px > width - m.r) return;
+    const t = x.invert(px);
+    showAll(new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate())));
+  }).on('pointerleave', () => showAll(null));
+}
+
+dash.draw('price', (el) => {
+  if (!ok('market')) return fail(el, ['market']);
+  timeChart(el, { height: 290, area: true, log: true, fmt: (v) => '$' + d3.format(v < 100 ? ',.2f' : ',.0f')(v), series: [{ name: 'ZEC', color: dash.colors[0], points: sorted('market').map((r) => ({ date: day(r.date), v: num(r.zec_usd) })) }] });
+});
+
+dash.draw('ratio', (el) => {
+  if (!ok('market')) return fail(el, ['market']);
+  timeChart(el, { fmt: (v) => d3.format('.2f')(v) + '%', series: [{ name: 'ZECBTC', color: dash.colors[1], points: sorted('market').map((r) => ({ date: day(r.date), v: r.zec_btc * 100 })) }] });
+});
+
+// One bar for each 7-day period, counted back from the latest price date
+function weekBars(el, { points, change, fmt, empty }) {
+  const [start, end] = domain();
+  const m = sorted('market');
+  const last = day(m[m.length - 1].date);
+  const width = Math.max(el.clientWidth, 260), height = 110, pad = { l: 52, r: 14, t: 30, b: 14 };
+  const x = d3.scaleUtc([start, end], [pad.l, width - pad.r]);
+  const at = (date) => {
+    let best = null;
+    for (const p of points) { if (p.date > date) break; if (p.v !== null) best = p; }
+    return best && date - best.date <= 4 * 864e5 ? best : null;
+  };
+  const weeks = [];
+  for (let to = last; to - 7 * 864e5 >= start; to = new Date(to - 7 * 864e5)) {
+    const a = at(new Date(to - 7 * 864e5)), b = at(to);
+    if (a && b && b.date > a.date) weeks.push({ to, v: change(a.v, b.v) });
+  }
+  el.replaceChildren();
+  if (!weeks.length) { el.textContent = empty || 'No full week in this range.'; return; }
+  const top = d3.max(weeks, (w) => Math.abs(w.v)) || 1;
+  const y = d3.scaleLinear([-top, top], [height - pad.b, pad.t]);
+  const bw = Math.max(2, x(new Date(+start + 7 * 864e5)) - x(start) - 3);
+  const svg = d3.select(el).append('svg').attr('width', width).attr('height', height).attr('role', 'img').attr('aria-label', 'Change every 7 days');
+  const read = svg.append('text').attr('class', 'zz-read').attr('x', pad.l).attr('y', 11);
+  const latest = () => read.text(`7 days to ${fmtDay(weeks[0].to)}: ${fmt(weeks[0].v)}`);
+  latest();
+  weeks.forEach((w) => {
+    const mid = x(new Date(+w.to - 3.5 * 864e5));
+    svg.append('rect').attr('x', mid - bw / 2).attr('width', bw).attr('y', Math.min(y(w.v), y(0))).attr('height', Math.max(1, Math.abs(y(w.v) - y(0)))).style('fill', w.v >= 0 ? 'var(--c-up)' : 'var(--c-down)');
+    if (bw >= 46) svg.append('text').attr('x', mid).attr('y', w.v >= 0 ? y(w.v) - 3 : y(w.v) + 11).attr('text-anchor', 'middle').text(fmt(w.v));
+    svg.append('rect').attr('x', mid - bw / 2 - 1.5).attr('width', bw + 3).attr('y', pad.t).attr('height', height - pad.t).style('fill', 'transparent')
+      .on('pointerenter pointerdown', () => read.text(`7 days to ${fmtDay(w.to)}: ${fmt(w.v)}`)).on('pointerleave', latest);
+  });
+  svg.append('line').attr('x1', pad.l).attr('x2', width - pad.r).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-axis)').style('pointer-events', 'none');
+}
+const marketPoints = (value) => sorted('market').map((r) => ({ date: day(r.date), v: value(r) }));
+const pctChange = (a, b) => (b / a - 1) * 100;
+dash.draw('wprice', (el) => {
+  if (!ok('market')) return fail(el, ['market']);
+  weekBars(el, { points: marketPoints((r) => num(r.zec_usd)), change: pctChange, fmt: (v) => d3.format('+.1f')(v) + '%' });
+});
+dash.draw('wratio', (el) => {
+  if (!ok('market')) return fail(el, ['market']);
+  weekBars(el, { points: marketPoints((r) => num(r.zec_btc)), change: pctChange, fmt: (v) => d3.format('+.1f')(v) + '%' });
+});
+dash.draw('wshield', (el) => {
+  if (!ok('market')) return fail(el, ['market']);
+  weekBars(el, { points: marketPoints((r) => num(r.shielded_pct)), change: (a, b) => b - a, fmt: (v) => d3.format('+.2f')(v) });
+});
+dash.draw('wfollow', (el) => {
+  if (!ok('market', 'followers')) return fail(el, ['market', 'followers']);
+  // Followers are logged after the price date, so count weeks back from the latest reading
+  const f = sorted('followers').map((r) => ({ date: day(r.date), v: num(r.followers) }));
+  const weeks = [];
+  for (let i = f.length - 1; i > 0;) {
+    const j = d3.range(i - 1, -1, -1).find((k) => { const d = (f[i].date - f[k].date) / 864e5; return d >= 7 && d <= 9; });
+    if (j === undefined) break;
+    weeks.push({ to: f[i].date, v: f[i].v - f[j].v });
+    i = j;
+  }
+  el.replaceChildren();
+  el.textContent = weeks.length
+    ? weeks.slice(0, 8).map((w) => `${fmtDay(w.to)}: ${d3.format('+,')(w.v)}`).join('  ·  ')
+    : 'Starts on 14 Dec 2026, once two daily readings are 7 days apart.';
+});
+
+dash.draw('shield', (el) => {
+  if (!ok('market')) return fail(el, ['market']);
+  timeChart(el, { fmt: (v) => d3.format('.1f')(v) + '%', series: [{ name: 'Shielded', color: dash.colors[2], points: sorted('market').filter((r) => num(r.shielded_pct) !== null).map((r) => ({ date: day(r.date), v: num(r.shielded_pct) })) }] });
+});
+
+dash.draw('follow', (el) => {
+  if (!ok('market', 'followers')) return fail(el, ['market', 'followers']);
+  timeChart(el, { sparse: true, fmt: d3.format(',.0f'), series: [{ name: 'Followers', color: dash.colors[3], points: sorted('followers').map((r) => ({ date: day(r.date), v: num(r.followers) })) }] });
+});
+
+function lagChart(el, indicator, color) {
+  if (!ok('leadlag')) return fail(el, ['leadlag']);
+  const all = dash.data('leadlag').data.filter((r) => r.indicator === indicator);
+  const rows = all.filter((r) => r.months === 12), long = all.filter((r) => r.months === 26);
+  const width = Math.max(el.clientWidth, 240), height = 200, m = { l: 34, r: 8, t: 20, b: 34 };
+  const x = d3.scaleLinear([-30.5, 30.5], [m.l, width - m.r]);
+  const lo = Math.min(-rows[0].band, d3.min(all, (r) => r.r)), hi = Math.max(rows[0].band, d3.max(all, (r) => r.r));
+  const y = d3.scaleLinear([lo, hi], [height - m.b, m.t]).nice();
+  el.replaceChildren();
+  const svg = d3.select(el).append('svg').attr('width', width).attr('height', height).attr('role', 'img').attr('aria-label', `Correlation of ${indicator} with ZEC at shifts of -30 to 30 days`);
+  svg.append('rect').attr('x', m.l).attr('width', width - m.l - m.r).attr('y', y(rows[0].band)).attr('height', y(-rows[0].band) - y(rows[0].band)).style('fill', 'var(--cds-chart-muted)').style('opacity', 0.18);
+  y.ticks(5).forEach((t) => svg.append('text').attr('x', m.l - 5).attr('y', y(t) + 4).attr('text-anchor', 'end').text(d3.format('.1f')(t)));
+  const bw = Math.max(1, x(1) - x(0) - 1.5);
+  rows.forEach((r) => svg.append('rect').attr('x', x(r.lag) - bw / 2).attr('width', bw).attr('y', y(Math.max(0, r.r))).attr('height', Math.abs(y(r.r) - y(0))).style('fill', color));
+  svg.append('path').datum(long).attr('d', d3.line().x((r) => x(r.lag)).y((r) => y(r.r))).style('fill', 'none').style('stroke', 'var(--color-fg)').attr('stroke-width', 1);
+  svg.append('line').attr('x1', m.l).attr('x2', width - m.r).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-axis)');
+  [-30, -15, 0, 15, 30].forEach((t) => svg.append('text').attr('x', x(t)).attr('y', height - 20).attr('text-anchor', t === -30 ? 'start' : t === 30 ? 'end' : 'middle').text(t));
+  svg.append('text').attr('x', m.l).attr('y', height - 4).text('← ZEC first');
+  svg.append('text').attr('x', width - m.r).attr('y', height - 4).attr('text-anchor', 'end').text('indicator first →');
+  const read = svg.append('text').attr('class', 'zz-read').attr('x', m.l).attr('y', 11);
+  svg.on('pointermove pointerdown', (ev) => {
+    const lag = Math.round(x.invert(d3.pointer(ev)[0]));
+    const a = rows.find((r) => r.lag === lag), b = long.find((r) => r.lag === lag);
+    if (a) read.text(`Shift ${lag}d: ${a.r.toFixed(2)} (26M ${b.r.toFixed(2)})`);
+  }).on('pointerleave', () => read.text(''));
+}
+dash.draw('llratio', (el) => lagChart(el, 'ZECBTC', dash.colors[1]));
+dash.draw('llshield', (el) => lagChart(el, 'Shielded', dash.colors[2]));
+
+dash.draw('roll', (el) => {
+  if (!ok('market', 'rolling')) return fail(el, ['market', 'rolling']);
+  const rows = dash.data('rolling').data;
+  timeChart(el, { height: 200, zero: true, yDomain: [-1, 1], fmt: (v) => d3.format('.2f')(v), series: [
+    { name: 'ZECBTC', color: dash.colors[1], points: rows.map((r) => ({ date: day(r.date), v: r.zecbtc })) },
+    { name: 'Shielded', color: dash.colors[2], points: rows.map((r) => ({ date: day(r.date), v: r.shielded })) }
+  ] });
+});
+
+const stat = (name, field, fmt) => dash.draw(name, (el) => {
+  el.textContent = ok('stats') ? fmt(dash.data('stats').data[0][field]) : '—';
+});
+const pct = (v) => d3.format('+.1f')(v) + '%';
+stat('kprice', 'zec_usd', (v) => '$' + d3.format(',.2f')(v));
+stat('kprice7', 'zec_7d', pct);
+stat('kratio', 'zecbtc_pct', (v) => v.toFixed(2) + '%');
+stat('kratio7', 'btc_7d', pct);
+stat('kshield', 'shield_pct', (v) => v.toFixed(1) + '%');
+stat('kshield7', 'shield_7d', (v) => d3.format('+.2f')(v) + ' pts');
+stat('kfollow', 'followers', d3.format(','));
+dash.draw('kfollow7', (el) => {
+  if (!ok('stats')) { el.textContent = '—'; return; }
+  const s = dash.data('stats').data[0];
+  el.textContent = s.follow_7d === null
+    ? `about ${d3.format('+,.0f')(s.follow_avg_week)} a week on average since ${fmtDay(day(s.follow_since))}`
+    : `${d3.format('+,')(s.follow_7d)} in 7 days`;
+});
+stat('readings', 'follow_days', String);
+
+dash.draw('asof', (el) => {
+  if (!ok('market')) { el.textContent = '—'; return; }
+  const m = sorted('market');
+  el.textContent = fmtDay(day(m[m.length - 1].date));
+});
+const latestDate = (name, id, has) => dash.draw(name, (el) => {
+  if (!ok(id)) { el.textContent = '—'; return; }
+  const rows = sorted(id).filter(has);
+  el.textContent = fmtDay(day(rows[rows.length - 1].date));
+});
+latestDate('fprice', 'market', () => true);
+latestDate('fshield', 'market', (r) => num(r.shielded_pct) !== null);
+latestDate('ffollow', 'followers', () => true);
+
+const verdictText = (name, indicator) =>dash.draw(name, (el) => {
+  const row = ok('verdicts') ? dash.data('verdicts').data.find((r) => r.indicator === indicator) : null;
+  el.textContent = row ? row.verdict : '—';
+});
+verdictText('vratio', 'ZECBTC');
+verdictText('vshield', 'Shielded');
+dash.draw('takeaway', (el) => {
+  if (!ok('verdicts')) { el.textContent = '—'; return; }
+  const v = dash.data('verdicts').data;
+  const leaders = v.filter((r) => r.kind === 'leads');
+  const names = { ZECBTC: 'ZECBTC', Shielded: 'shielded share' };
+  el.textContent = leaders.length
+    ? `Over the last 12 months, ${leaders.map((r) => `${names[r.indicator]} has led ZEC by about ${r.best_lag} days`).join(' and ')}. Followers can't be tested yet.`
+    : "Over the last 12 months, neither ZECBTC nor the shielded share has reliably moved ahead of ZEC's price. Followers can't be tested yet.";
+});
+
+document.querySelectorAll('.zz-range button').forEach((b) => b.addEventListener('click', () => {
+  days = +b.dataset.days;
+  document.querySelectorAll('.zz-range button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+  ['price', 'ratio', 'shield', 'follow', 'roll', 'wprice', 'wratio', 'wshield', 'wfollow'].forEach((n) => dash.draw(n));
+}));
+
+  };
+  fetch('data.json')
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((d) => { Object.assign(window.zzData, d); start(); })
+    .catch(() => { document.querySelector('[data-draw="takeaway"]').textContent = "The data didn't load. Reload the page to try again."; });
+})();
+</script>
+</body>
+</html>
