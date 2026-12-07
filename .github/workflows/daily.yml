@@ -1,0 +1,56 @@
+name: Daily data and publish
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '30 1 * * *'   # 01:30 UTC, 09:30 Hong Kong
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  data:
+    if: github.event_name != 'push'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pull data
+        shell: powershell
+        run: .\tools\refresh.ps1
+      - name: Build data.json
+        shell: powershell
+        run: .\tools\to-json.ps1
+      - name: Save the new numbers
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json tools/followers.csv
+          git diff --cached --quiet || git commit -m "Daily data update"
+          git push
+
+  deploy:
+    needs: data
+    if: ${{ !cancelled() && needs.data.result != 'failure' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - run: mkdir site && cp index.html data.json site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
