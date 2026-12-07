@@ -70,7 +70,16 @@ try {
   $log[(Get-Date).ToString('yyyy-MM-dd')] = "$($m.Groups[1].Value),x.com"
   $followerNote = "followers today: $($m.Groups[1].Value)"
 } catch {
-  $followerNote = "FOLLOWERS NOT LOGGED: $($_.Exception.Message)"
+  # X refuses requests from some servers (GitHub's included), so read the same public count through FxTwitter
+  $xError = $_.Exception.Message
+  try {
+    $u = ((Get-Body 'https://api.fxtwitter.com/TachyonZcash') | ConvertFrom-Json).user
+    if ($u.screen_name -ne 'TachyonZcash' -or "$($u.followers)" -notmatch '^[1-9]\d*$') { throw 'unexpected answer' }
+    $log[(Get-Date).ToString('yyyy-MM-dd')] = "$($u.followers),fxtwitter.com"
+    $followerNote = "followers today: $($u.followers) (via fxtwitter.com; x.com said: $xError)"
+  } catch {
+    $followerNote = "FOLLOWERS NOT LOGGED: x.com: $xError; fxtwitter.com: $($_.Exception.Message)"
+  }
 }
 $out = New-Object Collections.Generic.List[string]
 $out.Add('date,followers,source')

@@ -4,7 +4,7 @@ $utf8 = New-Object Text.UTF8Encoding($false)
 $market = @(Import-Csv "$PSScriptRoot\zec-daily.csv")
 $followers = @(Import-Csv "$PSScriptRoot\followers.csv")
 
-# Only dates, numbers and the two known source names may reach the published file
+# Only dates, numbers and the known source names may reach the published file
 $date = '^\d{4}-\d{2}-\d{2}$'
 foreach ($r in $market) {
   if ($r.date -notmatch $date) { throw "Bad date in zec-daily.csv: $($r.date)" }
@@ -13,7 +13,7 @@ foreach ($r in $market) {
   }
 }
 foreach ($r in $followers) {
-  if ($r.date -notmatch $date -or $r.followers -notmatch '^\d+$' -or @('x.com', 'web.archive.org') -notcontains $r.source) { throw "Bad follower row: $($r.date)" }
+  if ($r.date -notmatch $date -or $r.followers -notmatch '^\d+$' -or @('x.com', 'fxtwitter.com', 'web.archive.org') -notcontains $r.source) { throw "Bad follower row: $($r.date)" }
 }
 
 $data = @{ market = $market; followers = $followers } | ConvertTo-Json -Depth 4 -Compress
