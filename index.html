@@ -207,7 +207,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font: var
         <tbody>
           <tr><td>ZEC and ZECBTC prices (Binance)</td><td>Daily close at 00:00 UTC</td><td data-draw="fprice" data-source="market">—</td></tr>
           <tr><td>Shielded share (ZecHub, Coin Metrics)</td><td>About daily, with occasional gaps</td><td data-draw="fshield" data-source="market">—</td></tr>
-          <tr><td>@TachyonZcash followers (X)</td><td>One reading a day from 7 Dec 2026</td><td data-draw="ffollow" data-source="followers">—</td></tr>
+          <tr><td>@TachyonZcash followers (X, via FxTwitter)</td><td>One reading a day from 7 Dec 2026</td><td data-draw="ffollow" data-source="followers">—</td></tr>
         </tbody>
       </table>
     </div>
@@ -281,7 +281,7 @@ dash.calc('stats', {
       follow_7d: fWeek ? fNow.followers - fWeek.followers : null,
       follow_avg_week: (fNow.followers - f[0].followers) / (days(f[0], fNow) / 7),
       follow_since: f[0].date,
-      follow_days: f.filter((r) => r.source === 'x.com').length
+      follow_days: f.filter((r) => r.source !== 'web.archive.org').length
     }];
   }
 });
