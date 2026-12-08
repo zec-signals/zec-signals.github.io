@@ -62,7 +62,9 @@ $logPath = "$dir\followers.csv"
 $log = [ordered]@{}
 if (Test-Path $logPath) { foreach ($r in (Import-Csv $logPath)) { $log[$r.date] = "$($r.followers),$($r.source)" } }
 $followerNote = ''
-try {
+if ($log.Contains((Get-Date).ToString('yyyy-MM-dd'))) {
+  $followerNote = 'followers already logged today'
+} else { try {
   $html = Get-Body 'https://x.com/TachyonZcash'
   $m = [regex]::Match($html, 'Encrypted Money at Planetary Scale",followers:(\d+),')
   if (-not $m.Success) { $m = [regex]::Match($html, 'screen_name:"TachyonZcash"[^{}]{0,600}?followers:(\d+),') }
@@ -80,7 +82,7 @@ try {
   } catch {
     $followerNote = "FOLLOWERS NOT LOGGED: x.com: $xError; fxtwitter.com: $($_.Exception.Message)"
   }
-}
+} }
 $out = New-Object Collections.Generic.List[string]
 $out.Add('date,followers,source')
 foreach ($k in ($log.Keys | Sort-Object)) { $out.Add("$k,$($log[$k])") }
