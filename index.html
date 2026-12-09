@@ -84,6 +84,10 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font: var
 .zz-chart text.zz-read { fill: var(--color-fg); }
 .zz-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--cds-gap-md); }
 .zz details p { margin-top: var(--cds-gap-sm); max-width: 70ch; }
+.zz-upd { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: var(--cds-font-size-caption); }
+.zz-upd.zz-stale { color: #ff9b9b; }
+.zz-live { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #3ddc97; }
+.zz-stale .zz-live { background: #ff9b9b; }
 .zz-by { align-self: flex-end; color: var(--zz-c0); border: 1px solid var(--zz-c0); border-radius: 999px; padding: 4px 14px; font-weight: 600; text-decoration: none; }
 .zz-by:hover { text-decoration: underline; }
 .zz-by:focus-visible { outline: 2px solid var(--zz-c0); outline-offset: 2px; }
@@ -106,7 +110,8 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font: var
       <span class="zz-eyebrow">ZEC · unofficial dashboard</span>
       <h1>ZEC lead and lag indicators</h1>
       <p data-draw="takeaway">—</p>
-      <p class="zz-muted">Updated once a day. Prices are daily closes (UTC) through <span data-draw="asof">—</span>.</p>
+      <p class="zz-upd"><span class="zz-live" aria-hidden="true"></span><strong>Data last updated</strong> <span data-draw="updated">—</span></p>
+      <p class="zz-muted">Checked every few hours; new numbers land once a day. Prices are daily closes (UTC) through <span data-draw="asof">—</span>.</p>
     </div>
   </header>
 
@@ -601,6 +606,18 @@ dash.draw('asof', (el) => {
   if (!ok('market')) { el.textContent = '—'; return; }
   const m = sorted('market');
   el.textContent = fmtDay(day(m[m.length - 1].date));
+});
+dash.draw('updated', (el) => {
+  const line = el.closest('.zz-upd');
+  const t = new Date(window.zzData.updated_at || '');
+  if (isNaN(t)) { el.textContent = '—'; return; }
+  const when = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(t);
+  const mins = Math.max(0, Math.round((Date.now() - t) / 6e4));
+  const ago = mins < 60 ? `${mins} min ago` : mins < 2880 ? `${Math.round(mins / 60)} h ago` : `${Math.round(mins / 1440)} days ago`;
+  const stale = mins > 36 * 60;
+  el.textContent = `${when} · ${ago}${stale ? ' · older than expected' : ''}`;
+  el.title = `${t.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+  line.classList.toggle('zz-stale', stale);
 });
 const latestDate = (name, id, has) => dash.draw(name, (el) => {
   if (!ok(id)) { el.textContent = '—'; return; }
