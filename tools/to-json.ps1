@@ -16,6 +16,19 @@ foreach ($r in $followers) {
   if ($r.date -notmatch $date -or $r.followers -notmatch '^\d+$' -or @('x.com', 'fxtwitter.com', 'web.archive.org') -notcontains $r.source) { throw "Bad follower row: $($r.date)" }
 }
 
-$data = @{ market = $market; followers = $followers } | ConvertTo-Json -Depth 4 -Compress
-[IO.File]::WriteAllText((Join-Path (Split-Path $PSScriptRoot) 'data.json'), $data, $utf8)
-"data.json written: $($market.Count) price rows, $($followers.Count) follower rows"
+# updated_at moves only when the numbers change, so a run with nothing new leaves the file untouched
+$core = @{ market = $market; followers = $followers } | ConvertTo-Json -Depth 4 -Compress
+$hash = ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($utf8.GetBytes($core)))).Replace('-', '').ToLower()
+$outPath = Join-Path (Split-Path $PSScriptRoot) 'data.json'
+$stamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+if (Test-Path $outPath) {
+  try {
+    $old = Get-Content $outPath -Raw | ConvertFrom-Json
+    $prev = $old.updated_at
+    if ($prev -is [DateTime]) { $prev = $prev.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
+    if ($old.hash -eq $hash -and $prev -match '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$') { $stamp = $prev }
+  } catch { }
+}
+$data = @{ updated_at = $stamp; hash = $hash; market = $market; followers = $followers } | ConvertTo-Json -Depth 4 -Compress
+[IO.File]::WriteAllText($outPath, $data, $utf8)
+"data.json written: $($market.Count) price rows, $($followers.Count) follower rows, updated_at $stamp"
